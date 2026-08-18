@@ -1,5 +1,10 @@
-cmake_minimum_required(VERSION 3.11)
-project(cifer C)
+cmake_minimum_required(VERSION 3.18)
+if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+    set(CMAKE_CUDA_ARCHITECTURES 89)
+endif()
+
+project(cifer LANGUAGES C CXX CUDA)
+enable_testing()
 
 # C compiler settings
 set(CMAKE_C_STANDARD 11)
@@ -26,6 +31,12 @@ include_directories(
         external/munit
         external/uthash
         external/
+        ${CMAKE_CURRENT_SOURCE_DIR}/external/CGBN/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/external/cuCollections/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/external/cccl/libcudacxx/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/external/cccl/thrust
+        ${CMAKE_CURRENT_SOURCE_DIR}/external/cccl/cub
+        ${CMAKE_CURRENT_SOURCE_DIR}/external/cccl/cudax/include
         )
 
 link_directories(external/amcl/)
@@ -38,6 +49,7 @@ set(library_SOURCES
         src/data/vec_float.c
         src/data/vec_curve.c
         src/internal/big.c
+        src/internal/dlog_bsgs_cuda.cu
         src/internal/common.c
         src/internal/dlog.c
         src/internal/hash.c
@@ -75,11 +87,19 @@ set(library_SOURCES
         include/cifer/serialization/data.pb-c.c
         include/cifer/serialization/gpsw.pb-c.c
         )
+set(CMAKE_CUDA_STANDARD 17)
+set(CMAKE_CUDA_STANDARD_REQUIRED ON)
 
 add_library(cifer SHARED ${library_SOURCES})
+target_compile_options(cifer PRIVATE
+        $<$<COMPILE_LANGUAGE:CUDA>:--expt-extended-lambda>
+        $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>
+)
 
 # Link libraries that are used in our library
-target_link_libraries(cifer gmp sodium m amcl)
+find_package(CUDAToolkit REQUIRED)
+find_package(OpenMP REQUIRED COMPONENTS C)
+target_link_libraries(cifer gmp sodium m amcl CUDA::cudart OpenMP::OpenMP_C)
 # Search for protobuf-c library
 find_package(PkgConfig)
 if (PKG_CONFIG_FOUND)
@@ -138,7 +158,12 @@ set(binary_SOURCES
 add_executable(cifer_test ${binary_SOURCES})
 
 target_link_libraries(cifer_test PRIVATE cifer)
+add_test(NAME cifer_test COMMAND cifer_test)
+add_executable(cifer_gpu_test test/internal/dlog_bsgs_cuda.c)
+target_link_libraries(cifer_gpu_test PRIVATE cifer)
+add_test(NAME cifer_gpu_test COMMAND cifer_gpu_test)
+set_tests_properties(cifer_gpu_test PROPERTIES LABELS gpu)
 
-add_custom_target(test COMMAND cifer_test VERBATIM)
+add_custom_target(run_tests COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure DEPENDS cifer_test cifer_gpu_test VERBATIM)
 
 add_custom_target(docs COMMAND doxygen WORKING_DIRECTORY .. VERBATIM)

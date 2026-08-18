@@ -1,3 +1,12 @@
 [submodule "vendor/amcl"]
 	path = vendor/amcl
 	url = https://github.com/miracl/amcl.git
+[submodule "external/CGBN"]
+	path = external/CGBN
+	url = https://github.com/NVlabs/CGBN.git
+[submodule "external/cuCollections"]
+	path = external/cuCollections
+	url = https://github.com/NVIDIA/cuCollections.git
+[submodule "external/cccl"]
+	path = external/cccl
+	url = https://github.com/NVIDIA/cccl.git

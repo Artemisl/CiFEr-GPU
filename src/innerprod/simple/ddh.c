@@ -16,6 +16,7 @@
 
 #include <stdlib.h>
 #include <gmp.h>
+#include <omp.h>
 
 #include "cifer/innerprod/simple/ddh.h"
 #include "cifer/internal/keygen.h"
@@ -148,33 +149,55 @@ cfe_error cfe_ddh_derive_fe_key(mpz_t res, cfe_ddh *s, cfe_vec *msk, cfe_vec *y)
     return CFE_ERR_NONE;
 }
 
+
+
 cfe_error cfe_ddh_encrypt(cfe_vec *ciphertext, cfe_ddh *s, cfe_vec *x, cfe_vec *mpk) {
     if (!cfe_vec_check_bound(x, s->bound)) {
         return CFE_ERR_BOUND_CHECK_FAILED;
     }
 
-    mpz_t r, ct, t1, t2;
-    mpz_inits(r, ct, t1, t2, NULL);
+    // Sample the shared random value r.
+    mpz_t r;
+    mpz_init(r);
     cfe_uniform_sample_range_i_mpz(r, 1, s->q);
 
-    mpz_powm(ct, s->g, r, s->p);
-    cfe_vec_set(ciphertext, ct, 0);
+    // ciphertext[0] = g^r mod p
+    mpz_t ct0;
+    mpz_init(ct0);
+    mpz_powm(ct0, s->g, r, s->p);
+    cfe_vec_set(ciphertext, ct0, 0);
+    mpz_clear(ct0);
 
+    // Encrypt vector elements in parallel.
+    // Each thread uses private GMP variables.
+#pragma omp parallel
+{
+    mpz_t t1, t2, ct;
+    mpz_inits(t1, t2, ct, NULL);
+
+#pragma omp for
     for (size_t i = 0; i < s->l; i++) {
+        // t1 = mpk[i]^r mod p
         cfe_vec_get(t1, mpk, i);
         mpz_powm(t1, t1, r, s->p);
 
+        // t2 = g^{x_i} mod p
         cfe_vec_get(t2, x, i);
         mpz_powm(t2, s->g, t2, s->p);
 
+        // ct = t1 * t2 mod p
         mpz_mul(ct, t1, t2);
         mpz_mod(ct, ct, s->p);
+
         cfe_vec_set(ciphertext, ct, i + 1);
     }
 
-    mpz_clears(r, ct, t1, t2, NULL);
+    mpz_clears(t1, t2, ct, NULL);
+}
+    mpz_clear(r);
     return CFE_ERR_NONE;
 }
+
 
 cfe_error cfe_ddh_decrypt(mpz_t res, cfe_ddh *s, cfe_vec *ciphertext, mpz_t key, cfe_vec *y) {
     if (!cfe_vec_check_bound(y, s->bound)) {
