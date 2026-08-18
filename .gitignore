@@ -11,3 +11,20 @@ cmake*
 
 # Generated documentation
 docs
+
+# Compiled artifacts
+*.o
+*.out
+*.a
+*.so
+*.so.*
+
+# MNIST benchmark runtime data
+# Never commit the master secret key.
+msk.bin
+ddh_params.bin
+omp_encrypted_mnist_serialized.bin
+
+# MNIST benchmark generated output
+lenet_input_conv_output.csv
+benchmark_timing*.csv

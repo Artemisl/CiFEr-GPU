@@ -164,6 +164,32 @@ target_link_libraries(cifer_gpu_test PRIVATE cifer)
 add_test(NAME cifer_gpu_test COMMAND cifer_gpu_test)
 set_tests_properties(cifer_gpu_test PROPERTIES LABELS gpu)
 
+
+option(CIFER_BUILD_MNIST_BENCHMARKS
+       "Build MNIST decryption benchmark programs" OFF)
+
+if(CIFER_BUILD_MNIST_BENCHMARKS)
+    add_executable(mnist_cpu_openmp_baseline
+        benchmarks/mnist/decryption/cpu_openmp_baseline.c)
+    target_link_libraries(mnist_cpu_openmp_baseline
+        PRIVATE cifer OpenMP::OpenMP_C)
+
+    add_executable(mnist_multi_gpu_600_images
+        benchmarks/mnist/decryption/multi_gpu_600_images.c)
+    add_executable(mnist_multi_gpu_full_buffer
+        benchmarks/mnist/decryption/multi_gpu_full_buffer.c)
+    add_executable(mnist_multi_gpu_chunked
+        benchmarks/mnist/decryption/multi_gpu_chunked.c)
+
+    foreach(target
+            mnist_multi_gpu_600_images
+            mnist_multi_gpu_full_buffer
+            mnist_multi_gpu_chunked)
+        target_link_libraries(${target}
+            PRIVATE cifer OpenMP::OpenMP_C CUDA::cudart)
+    endforeach()
+endif()
+
 add_custom_target(run_tests COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure DEPENDS cifer_test cifer_gpu_test VERBATIM)
 
 add_custom_target(docs COMMAND doxygen WORKING_DIRECTORY .. VERBATIM)
