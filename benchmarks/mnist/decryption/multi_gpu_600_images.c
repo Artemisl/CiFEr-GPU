@@ -1,11 +1,12 @@
 #include <stdio.h>
-#include "benchmark_io.h"
+#include "../common/benchmark_io.h"
 #include <stdlib.h>
 #include <stdint.h>
 #include <gmp.h>
 #include <string.h>
 #include <omp.h>
 #include <cuda_runtime.h>
+#include "../common/benchmark_cuda.h"
 #include "cifer/innerprod/simple/ddh.h"
 #include "cifer/internal/dlog_bsgs_cuda.h"
 
@@ -77,6 +78,8 @@ void compute_patch_h_optimized(cfe_ddh* s, mpz_t key, cfe_vec* ct, cfe_vec* y, m
 }
 
 int main(void) {
+    int active_gpus = benchmark_cuda_device_count(NUM_GPUS);
+
     cfe_ddh s; cfe_vec msk, y_vec; mpz_t fe_key; mpz_init(fe_key);
     load_ddh_params(&s, "ddh_params.bin");
     load_msk(&msk, "msk.bin");
@@ -116,10 +119,10 @@ int main(void) {
 
     int total_batches = (NUM_IMAGES + BATCH_SIZE - 1) / BATCH_SIZE;
 
-    #pragma omp parallel for schedule(dynamic, 1) num_threads(NUM_GPUS)
+    #pragma omp parallel for schedule(dynamic, 1) num_threads(active_gpus)
     for (int batch_idx = 0; batch_idx < total_batches; batch_idx++) {
         int tid = omp_get_thread_num();
-        cudaSetDevice(tid % NUM_GPUS);
+        benchmark_cuda_set_device(tid % active_gpus);
 
         int start_img = batch_idx * BATCH_SIZE;
         int end_img = (start_img + BATCH_SIZE > NUM_IMAGES) ? NUM_IMAGES : start_img + BATCH_SIZE;

@@ -1,12 +1,13 @@
 // OPT_Streaming_Multi_GPU_decrypt_v5_with_logging.c
 #include <stdio.h>
-#include "benchmark_io.h"
+#include "../common/benchmark_io.h"
 #include <stdlib.h>
 #include <stdint.h>
 #include <gmp.h>
 #include <string.h>
 #include <omp.h>
 #include <cuda_runtime.h>
+#include "../common/benchmark_cuda.h"
 #include "cifer/innerprod/simple/ddh.h"
 #include "cifer/internal/dlog_bsgs_cuda.h"
 
@@ -82,6 +83,8 @@ cfe_error load_msk(cfe_vec* msk, const char* filename) {
 }
 
 int main(void) {
+    int active_gpus = benchmark_cuda_device_count(NUM_GPUS);
+
     cfe_ddh s; cfe_vec msk, y_vec; mpz_t fe_key; mpz_init(fe_key);
     load_ddh_params(&s, "ddh_params.bin");
     load_msk(&msk, "msk.bin");
@@ -121,8 +124,8 @@ int main(void) {
     #pragma omp parallel num_threads(NUM_CPU_THREAD)
     {
         int tid = omp_get_thread_num();
-        int dev_id = tid % NUM_GPUS;
-        cudaSetDevice(dev_id);
+        int dev_id = tid % active_gpus;
+        benchmark_cuda_set_device(dev_id);
 
         mpz_t *h_vals = malloc(sizeof(mpz_t) * BATCH_SIZE * PATCHES_PER_IMAGE);
         mpz_t *x_vals = malloc(sizeof(mpz_t) * BATCH_SIZE * PATCHES_PER_IMAGE);

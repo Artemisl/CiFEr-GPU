@@ -28,3 +28,7 @@ omp_encrypted_mnist_serialized.bin
 # MNIST benchmark generated output
 lenet_input_conv_output.csv
 benchmark_timing*.csv
+
+# Ciphertext-size benchmark outputs
+encrypted_mnist_*.bin
+ciphertext_size_*.csv

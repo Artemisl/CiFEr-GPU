@@ -1,5 +1,5 @@
 #include <stdio.h>
-#include "benchmark_io.h"
+#include "../common/benchmark_io.h"
 #include <stdlib.h>
 #include <stdint.h>
 #include <gmp.h>

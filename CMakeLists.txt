@@ -166,7 +166,7 @@ set_tests_properties(cifer_gpu_test PROPERTIES LABELS gpu)
 
 
 option(CIFER_BUILD_MNIST_BENCHMARKS
-       "Build MNIST decryption benchmark programs" OFF)
+       "Build MNIST benchmark programs" OFF)
 
 if(CIFER_BUILD_MNIST_BENCHMARKS)
     add_executable(mnist_cpu_openmp_baseline
@@ -188,6 +188,21 @@ if(CIFER_BUILD_MNIST_BENCHMARKS)
         target_link_libraries(${target}
             PRIVATE cifer OpenMP::OpenMP_C CUDA::cudart)
     endforeach()
+
+    add_executable(mnist_openmp_encrypt
+        benchmarks/mnist/encryption/openmp_encrypt.c)
+    target_link_libraries(mnist_openmp_encrypt
+        PRIVATE cifer OpenMP::OpenMP_C)
+
+    add_executable(mnist_ciphertext_size
+        benchmarks/mnist/encryption/ciphertext_size_mnist.c)
+    target_link_libraries(mnist_ciphertext_size
+        PRIVATE cifer)
+
+    add_executable(mnist_ciphertext_size_synthetic
+        benchmarks/mnist/encryption/ciphertext_size_synthetic.c)
+    target_link_libraries(mnist_ciphertext_size_synthetic
+        PRIVATE cifer)
 endif()
 
 add_custom_target(run_tests COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure DEPENDS cifer_test cifer_gpu_test VERBATIM)

@@ -11,12 +11,13 @@ The functional-encryption vector length is therefore 9.
 | Source | Images | GPUs | Batch size | Data-loading strategy |
 |---|---:|---:|---:|---|
 | `cpu_openmp_baseline.c` | 60,000 | 0 | N/A | Loads serialized patches before CPU OpenMP decryption |
-| `multi_gpu_600_images.c` | 600 | 4 | 32 | Loads the encrypted input file into memory |
-| `multi_gpu_full_buffer.c` | 60,000 | 4 | 16 | Loads the complete encrypted dataset into memory |
-| `multi_gpu_chunked.c` | 6,000 | 4 | 16 | Processes 600 images per chunk |
+| `multi_gpu_600_images.c` | 600 | Up to 4 | 32 | Loads the encrypted input file into memory |
+| `multi_gpu_full_buffer.c` | 60,000 | Up to 4 | 16 | Loads the complete encrypted dataset into memory |
+| `multi_gpu_chunked.c` | 6,000 | Up to 4 | 16 | Processes 600 images per chunk |
 
-The image counts, GPU counts, and batch sizes are currently compile-time
-constants in each source file.
+The image counts and batch sizes are currently compile-time constants in each
+source file. The GPU programs request at most four CUDA devices and
+automatically use fewer devices when fewer are visible.
 
 ## Build
 

@@ -1,12 +1,13 @@
 // each chunk img write result to csv for release memory
 #include <stdio.h>
-#include "benchmark_io.h"
+#include "../common/benchmark_io.h"
 #include <stdlib.h>
 #include <stdint.h>
 #include <gmp.h>
 #include <string.h>
 #include <omp.h>
 #include <cuda_runtime.h>
+#include "../common/benchmark_cuda.h"
 #include "cifer/innerprod/simple/ddh.h"
 #include "cifer/internal/dlog_bsgs_cuda.h"
 
@@ -73,6 +74,8 @@ cfe_error load_msk(cfe_vec* msk, const char* filename) {
 }
 
 int main(void) {
+    int active_gpus = benchmark_cuda_device_count(NUM_GPUS);
+
     cfe_ddh s; cfe_vec msk, y_vec; mpz_t fe_key; mpz_init(fe_key);
     load_ddh_params(&s, "ddh_params.bin"); load_msk(&msk, "msk.bin");
     cfe_vec_init(&y_vec, 9); filter_vec(&y_vec);
@@ -118,7 +121,7 @@ int main(void) {
         #pragma omp parallel num_threads(NUM_CPU_CORES)
         {
             int tid = omp_get_thread_num();
-            cudaSetDevice(tid % NUM_GPUS);
+            benchmark_cuda_set_device(tid % active_gpus);
 
             mpz_t *h_vals = malloc(sizeof(mpz_t) * BATCH_SIZE * PATCHES_PER_IMAGE);
             mpz_t *x_vals = malloc(sizeof(mpz_t) * BATCH_SIZE * PATCHES_PER_IMAGE);
