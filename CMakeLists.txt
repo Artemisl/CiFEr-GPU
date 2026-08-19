@@ -213,6 +213,16 @@ if(CIFER_BUILD_MNIST_BENCHMARKS)
     target_link_libraries(mnist_synthetic_ciphertext_visualization
         PRIVATE cifer)
 
+    add_executable(mnist_cpu_end_to_end_performance
+        benchmarks/mnist/performance/cpu_end_to_end.c)
+    target_link_libraries(mnist_cpu_end_to_end_performance
+        PRIVATE cifer OpenMP::OpenMP_C)
+
+    add_executable(mnist_hybrid_gpu_end_to_end_performance
+        benchmarks/mnist/performance/hybrid_gpu_end_to_end.c)
+    target_link_libraries(mnist_hybrid_gpu_end_to_end_performance
+        PRIVATE cifer OpenMP::OpenMP_C CUDA::cudart)
+
 endif()
 
 add_custom_target(run_tests COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure DEPENDS cifer_test cifer_gpu_test VERBATIM)
