@@ -1,136 +1,234 @@
-# CiFEr - Functional Encryption library [![Build Status](https://circleci.com/gh/fentec-project/CiFEr.svg?style=svg)](https://circleci.com/gh/fentec-project/CiFEr) [![Codacy Badge](https://api.codacy.com/project/badge/Grade/e086336e31854374a98c4554a111b8f4)](https://www.codacy.com/gh/fentec-project/CiFEr?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=fentec-project/CiFEr&amp;utm_campaign=Badge_Grade)
+# CiFEr-GPU
 
-CiFEr (prounounced as _cipher_) is a cryptographic library offering different 
-state-of-the-art implementations of functional encryption schemes, specifically 
-FE schemes for _linear_ polynomials (e.g. _inner products_). It is implemented 
-in C. A [Go version named GoFE](https://github.com/fentec-project/gofe) 
-of the library also exists.
+CiFEr-GPU is a research-oriented extension of the
+[CiFEr functional-encryption library](https://github.com/fentec-project/CiFEr).
+It adds CUDA-accelerated batch discrete-logarithm recovery for the DDH
+inner-product functional-encryption scheme, OpenMP encryption, and a validated
+MNIST experiment pipeline.
 
-To quickly get familiar with FE, read a short and very high-level 
-introduction on our [Introductory Wiki page](https://github.com/fentec-project/gofe/wiki/Introduction-to-FE).
+The original CiFEr schemes and API guide are retained below. The GPU
+extensions and MNIST tools are intended for research and reproducible
+experiments, not production cryptography.
 
-The documentation for CiFEr is available on 
-[GitHub Pages](https://fentec-project.github.io/CiFEr).
+## Main extensions
 
-CiFEr is distributed under the
-[Apache 2 license](https://www.apache.org/licenses/LICENSE-2.0). It uses
-[GMP](https://gmplib.org/), which is distributed under the dual licenses,
-[GNU LGPL v3](https://www.gnu.org/licenses/lgpl.html) and
-[GNU GPL v2](https://www.gnu.org/licenses/gpl-2.0.html).
+- CUDA batch Baby-Step Giant-Step discrete-logarithm recovery
+- CGBN big-integer arithmetic for moduli up to 1024 bits
+- cuCollections hash-table lookup for GPU baby steps
+- Public `dlog_bsgs_cuda_batch()` C API
+- OpenMP parallel DDH vector encryption
+- Automatic visible-CUDA-device selection in multi-GPU benchmarks
+- CPU, single-GPU, and multi-GPU MNIST decryption benchmarks
+- OpenMP MNIST encryption and ciphertext-size experiments
+- End-to-end CPU and hybrid CPU-GPU timing benchmarks
+- Ciphertext visualization, Shannon entropy, and pixel-correlation analysis
+- PyTorch feature-conversion and LeNet training tools
 
-<!-- toc -->
-- [Building CiFEr](#building-cifer)
-    * [Requirements](#requirements)
-    * [Build and install](#build-and-install)
-    * [Test](#test)
-- [Using CiFEr in your project](#using-cifer-in-your-project)
-    * [Select the FE scheme](#select-the-fe-scheme)
-    * [Configure selected scheme](#configure-selected-scheme)
-    * [Prepare input data](#prepare-input-data)
-    * [Use the scheme (examples)](#use-the-scheme-(examples))
-<!-- tocstop -->
+## Repository structure
 
-### Before using the library
-Please note that the library is a work in progress and has not yet
-reached a stable release. Code organization and APIs are **not stable**.
-You can expect them to change at any point.
+    include/cifer/internal/dlog_bsgs_cuda.h   Public GPU batch API
+    src/internal/dlog_bsgs_cuda.cu           CUDA CGBN/cuCollections BSGS
+    test/internal/dlog_bsgs_cuda.c            GPU correctness smoke test
+    benchmarks/mnist/common/                  Shared benchmark helpers
+    benchmarks/mnist/encryption/              Encryption and size experiments
+    benchmarks/mnist/decryption/              CPU and multi-GPU decryption
+    benchmarks/mnist/performance/             End-to-end timing benchmarks
+    benchmarks/mnist/visualization/           PGM generation and privacy metrics
+    benchmarks/mnist/training/                Tensor conversion and LeNet training
 
-The purpose of CiFEr is to support research and proof-of-concept
-implementations. It **should not be used in production**.
+## Requirements
 
-## Building CiFEr
+The core GPU build requires:
 
-### Requirements
-The requirements have to be installed manually (via package manager or building 
-the source code).
-- [CMake](https://cmake.org/download/) (version 3.11+)
-- [GMP](https://gmplib.org/)
-- [libsodium](https://download.libsodium.org/doc/)
-- [AMCL](https://github.com/miracl/amcl)
-- [Protobuf](https://github.com/protocolbuffers/protobuf)
+- Linux
+- CMake 3.18 or newer
+- C11 and C++ compilers supported by the selected CUDA Toolkit
+- NVIDIA CUDA Toolkit
+- An NVIDIA CUDA-capable GPU
+- OpenMP
+- GMP
+- libsodium
+- protobuf-c
+- pkg-config
+- AMCL configured for the BN254 curve
 
-CiFEr relies on GMP for all big integer arithmetic. We recommend familiarizing 
-yourself with it before using CiFEr.
+The following GPU dependencies are pinned as Git submodules:
 
-To be able to build CiFEr as described below, AMCL must be compiled with BN254
-curve. This can be done manually, but for convenience, we provide a Bash script
-that runs a modified AMCL setup (a Python script) and installs a minimal version
- of AMCL in the standard directory `/usr/local/lib` and header files in
-`/usr/local/include`. These default values can be changed in
-`external/amcl/setup_amcl.sh`. To use the script, run:
-```
-cd external/amcl
-sudo ./setup_amcl.sh
-cd ../..
-```
+- NVIDIA CGBN
+- NVIDIA cuCollections
+- NVIDIA CCCL
+- AMCL
 
-Alternatively, if you do not like to pollute `/usr/local/` with unmanaged
-files, you can use a locally compiled AMCL through a submodule:
-```
-external/amcl/setup_local_amcl.sh
-```
-The above script takes care of compiling AMCL, and places it where `cmake` can
-find it later.
+The default CUDA architecture is 89, suitable for Ada GPUs such as the
+GeForce RTX 4080 SUPER and RTX 4090. Set `CMAKE_CUDA_ARCHITECTURES` explicitly
+when building for another GPU architecture.
 
-### Build and install
-To build and install, first download it, then run the following commands in the 
-source code directory:
-```
-mkdir build
-cd build
-cmake ..
-make
-sudo make install
-```
-This builds the shared library (`libcifer.so`) and installs it.
-By default, it places the shared library in `/usr/local/lib` and the header 
-files in `/usr/local/include` (For this, you will need to run the command as 
-superuser). To set a custom install directory (e.g. an `install` directory 
-in the root of the repo) instead of `/usr/local`, pass it to the cmake 
-command, e.g.:
-```
-cmake .. -DCMAKE_INSTALL_PREFIX=../install
-```
+## Clone and initialize dependencies
 
-### Test
-The build commands also create an executable which runs all unit tests. 
-To make sure the library works as expected, run
-```
-make test
-```
-Note that this command also builds the library and test executable if they 
-have not been built yet.
+Clone the repository and initialize every submodule:
+    git clone --recurse-submodules https://github.com/Artemisl/CiFEr-GPU
+    cd CiFEr-GPU
 
-### Try it out with Docker
-We provide a simple Docker build for trying out the library without worrying 
-about the installation and the dependencies. You can build a Docker image
-yourself by running (possibly with sudo)
-```
-docker build . -t fentec/cifer
-```
-or downloading it from Docker Hub
-```
-docker pull fentec/cifer
-```
-In the file `example/example.c` you will find a dummy code using CiFEr library.
-Modify it as you wish and then run
-```
-docker run -v $PATHTOCIFER/example:/CiFEr/example fentec/cifer
-```
-where `$PATHTOCIFER` is your absolute path to CiFEr library (something like `/home/username/CiFEr`).
-This will link the `example` folder in your repository with the one in the Docker image.
-Then it will compile `example.c` code and execute it. See the instructions bellow
-on how to use schemes implemented in CiFEr or check out any of the tests implemented
-in `test` folder.
+For an existing clone:
 
-## Using CiFEr in your project
-After you have successfuly built and installed the library, you can use it in 
-your project. Instructions below provide a brief introduction to the most 
-important parts of the library, and guide you through a sequence of steps that 
-will quickly get your FE example up and running.  
+    git submodule update --init --recursive
+
+Build AMCL locally:
+
+    external/amcl/setup_local_amcl.sh
+
+Alternatively, the upstream `external/amcl/setup_amcl.sh` installs AMCL into
+system directories and may require administrative privileges.
+
+## Configure and build
+
+Build the library and regular tests:
+
+    cmake -S . -B build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_CUDA_ARCHITECTURES=89
+
+    cmake --build build --parallel
+
+Enable all optional MNIST benchmark executables:
+
+    cmake -S . -B build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_CUDA_ARCHITECTURES=89 \
+        -DCIFER_BUILD_MNIST_BENCHMARKS=ON
+
+    cmake --build build --parallel
+
+The library is built as `libcifer.so`.
+
+## Tests
+
+Run the CPU test suite and CUDA BSGS smoke test:
+
+    ctest --test-dir build --output-on-failure
+
+Run only the GPU smoke test:
+
+    ctest --test-dir build \
+        -R '^cifer_gpu_test$' \
+        --output-on-failure
+
+The large MNIST benchmarks are not CTest tests because they require external
+MNIST data, serialized ciphertexts, or private key material.
+
+## GPU batch API
+
+Include:
+
+    #include "cifer/internal/dlog_bsgs_cuda.h"
+
+The public batch entry point is:
+
+    int dlog_bsgs_cuda_batch(
+        mpz_t *x_array,
+        const mpz_t g,
+        const mpz_t *h_array,
+        const mpz_t p,
+        size_t max_steps,
+        size_t batch_size
+    );
+
+Each output entry recovers an exponent `x` satisfying `g^x = h (mod p)` within
+the configured search range.
+
+## MNIST experiment pipeline
+
+Each 28 x 28 MNIST image produces 676 overlapping 3 x 3 patches. The standard
+functional-encryption vector length is 9 and the plaintext bound is `2^10`.
+
+Detailed instructions are provided in:
+
+- [Encryption and ciphertext-size benchmarks](benchmarks/mnist/encryption/README.md)
+- [CPU and multi-GPU decryption benchmarks](benchmarks/mnist/decryption/README.md)
+- [End-to-end performance benchmarks](benchmarks/mnist/performance/README.md)
+- [Ciphertext visualization and privacy metrics](benchmarks/mnist/visualization/README.md)
+- [Feature conversion and LeNet training](benchmarks/mnist/training/README.md)
+
+## Validation summary
+
+The cleaned repository has been validated with:
+
+- GCC 11.4
+- CUDA Toolkit 12.9
+- OpenMP 4.5
+- Four NVIDIA GeForce RTX 4090 GPUs
+- CPU test suite and CUDA BSGS smoke test
+- Warning-free compilation of project-owned benchmark sources
+- 600-image encryption/decryption pipeline
+- 405,600 decrypted MNIST convolution outputs with zero mismatches
+- Three-visible-GPU fallback with zero mismatches
+- CPU performance checks across 128, 256, 512, and 1024-bit moduli
+- 162,240 hybrid CPU-GPU performance outputs with zero mismatches
+- CPU and CUDA PyTorch training smoke tests
+
+Timing results vary with hardware, GPU state, CPU frequency, OpenMP settings,
+random parameter generation, and system load.
+
+## Runtime data and secret material
+
+Runtime datasets and generated artifacts are intentionally excluded from Git.
+In particular:
+
+- `msk.bin` contains master secret key material and must never be published.
+- MNIST IDX files are external datasets and are not included.
+- Serialized ciphertext files can be hundreds of megabytes.
+- Generated CSV, PGM, PNG, tensor, and model files are ignored.
+
+Run data-generating programs from a separate private directory rather than
+inside the repository.
+
+## Python compatibility
+
+The training tools were validated with Python 3.10, PyTorch 2.0.1, and NumPy
+1.26.4. Install a platform-appropriate PyTorch build separately. The tested
+PyTorch build requires NumPy 1.x; see
+[the training documentation](benchmarks/mnist/training/README.md).
+
+## Security notice
+
+CiFEr and CiFEr-GPU are research and proof-of-concept software. The APIs are
+not stable, and the software has not undergone the review required for
+production cryptographic deployment.
+
+The 8-bit ciphertext visualizations, Shannon entropy, and pixel-correlation
+measurements describe generated visualization images. They are not independent
+cryptographic security proofs.
+
+## Citation
+
+If you use CiFEr-GPU in academic work, please cite the software using the
+metadata in [`CITATION.cff`](CITATION.cff). GitHub can generate citation
+formats directly from this file.
+
+## License and attribution
+
+CiFEr-GPU is distributed under the Apache License, Version 2.0. See
+[LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+This repository is derived from
+[fentec-project/CiFEr](https://github.com/fentec-project/CiFEr).
+
+The GPU extensions were developed by
+[Yi-Chuan Liang (梁益銓)](https://github.com/Artemisl). Original CiFEr authors
+and contribution details are listed in [AUTHORS.md](AUTHORS.md). Third-party
+submodules remain subject to their respective licenses.
+
+---
+
+## Original CiFEr API guide
+
+After you have successfuly built and installed the library, you can use it in
+your project. Instructions below provide a brief introduction to the most
+important parts of the library, and guide you through a sequence of steps that
+will quickly get your FE example up and running.
 
 ### Including and linking
-To use the library, you must `#include` its headers in your source code and 
+To use the library, you must `#include` its headers in your source code and
 link it with the `-lcifer` flag when building your code.
 
 ### Select the FE scheme
@@ -139,43 +237,43 @@ You can choose from the following set of schemes:
 #### Inner product schemes
 You will need to include headers from `innerprod` directory.
 
-We organized implementations in two categories based on their security 
+We organized implementations in two categories based on their security
 assumptions:
 
-* Schemes with **selective security under chosen-plaintext attacks** (s-IND-CPA 
+* Schemes with **selective security under chosen-plaintext attacks** (s-IND-CPA
 security):
-    * Schemes by _Abdalla, Bourse, De Caro, Pointcheval_ ([paper](https://eprint.iacr.org/2015/017.pdf)). 
+    * Schemes by _Abdalla, Bourse, De Caro, Pointcheval_ ([paper](https://eprint.iacr.org/2015/017.pdf)).
         The scheme can be instantiated from DDH (`cfe_ddh`) and LWE (`cfe_lwe`).
-    * Experimental Ring-LWE scheme whose security will be argued in a future paper (`cfe_ring_LWE`).        
-    * Multi-input scheme based on paper by _Abdalla, Catalano, Fiore, Gay, Ursu_ 
-        ([paper](https://eprint.iacr.org/2017/972.pdf)) and instantiated from 
+    * Experimental Ring-LWE scheme whose security will be argued in a future paper (`cfe_ring_LWE`).
+    * Multi-input scheme based on paper by _Abdalla, Catalano, Fiore, Gay, Ursu_
+        ([paper](https://eprint.iacr.org/2017/972.pdf)) and instantiated from
         the scheme in the first point (`cfe_ddh_multi`).
 
 * Schemes with stronger **adaptive security under chosen-plaintext attacks** (IND-CPA
 security)  or **simulation based security** (SIM-Security for IPE):
-    * Scheme based on paper by _Agrawal, Libert and Stehlé_ 
-        ([paper](https://eprint.iacr.org/2015/608.pdf)). It can be instantiated 
-        from Damgard DDH (`cfe_damgard` - similar to `cfe_ddh`, but uses one 
-        more group element to achieve full security, similar to how Damgård's 
-        encryption scheme is obtained from ElGamal scheme 
-        ([paper](https://link.springer.com/chapter/10.1007/3-540-46766-1_36))), 
+    * Scheme based on paper by _Agrawal, Libert and Stehlé_
+        ([paper](https://eprint.iacr.org/2015/608.pdf)). It can be instantiated
+        from Damgard DDH (`cfe_damgard` - similar to `cfe_ddh`, but uses one
+        more group element to achieve full security, similar to how Damgård's
+        encryption scheme is obtained from ElGamal scheme
+        ([paper](https://link.springer.com/chapter/10.1007/3-540-46766-1_36))),
         LWE (`cfe_lwe_fs`) and Paillier (`cfe_paillier`) primitives.
-    * Multi-input scheme based on paper by _Abdalla, Catalano, Fiore, Gay, Ursu_ 
-    ([paper](https://eprint.iacr.org/2017/972.pdf)) and instantiated from the 
+    * Multi-input scheme based on paper by _Abdalla, Catalano, Fiore, Gay, Ursu_
+    ([paper](https://eprint.iacr.org/2017/972.pdf)) and instantiated from the
     scheme in the first point (`cfe_damgard_multi`).
     * Decentralized scheme based on paper by _Chotard, Dufour Sans, Gay, Phan and Pointcheval_
      ([paper](https://eprint.iacr.org/2017/989.pdf)). This scheme does not require a trusted
      party to generate keys. It is built on pairings  (`cfe_dmcfe`).
     * Decentralized scheme based on paper by _Abdalla, Benhamouda, Kohlweiss, Waldner_
      ([paper](https://eprint.iacr.org/2019/020.pdf)). Similarly as above this scheme
-     this scheme does not require a trusted party to generate keys and is based on a general 
+     this scheme does not require a trusted party to generate keys and is based on a general
     procedure for decentralization of an inner product scheme, in particular the
     decentralization of a Damgard DDH scheme (``cfe_damgard_dec_multi``).
     * Function hiding inner product scheme by _Kim, Lewi, Mandal, Montgomery, Roy, Wu_
     ([paper](https://eprint.iacr.org/2016/440.pdf)). The scheme allows the decryptor to
 decrypt the inner product of x and y without reveling (ciphertext) x or (function) y (`cfe_fhipe`).
     * Function hiding multi-input scheme based on paper by _Datta, Okamoto, Tomida_
-    ([paper](https://eprint.iacr.org/2018/061.pdf)). This scheme allows clients to encrypt vectors and derive 
+    ([paper](https://eprint.iacr.org/2018/061.pdf)). This scheme allows clients to encrypt vectors and derive
 functional key that allows a decrytor to decrypt an inner product without revealing the ciphertext or the function (`cfe_fh_multi_ipe`).
 
 
@@ -213,10 +311,10 @@ which accepts a boolean expression defining the policy and outputs a monotone
 span program (MSP) which can be used as an input for the ABE schemes.
 
 ### Configure selected scheme
-All CiFEr schemes are implemented as C structs + functions which operate on 
-them with (at least logically) similar APIs. So the first thing we need to do 
-is to create a scheme instance by initializing the appropriate struct. For 
-this step, we need to pass in some configuration, e.g. values of parameters for 
+All CiFEr schemes are implemented as C structs + functions which operate on
+them with (at least logically) similar APIs. So the first thing we need to do
+is to create a scheme instance by initializing the appropriate struct. For
+this step, we need to pass in some configuration, e.g. values of parameters for
 the selected scheme.
 
 Let's say we selected a `cfe_ddh` scheme. We create a new scheme instance with:
@@ -233,29 +331,29 @@ and **y**, the second argument is bit length of prime modulus _p_
 the last argument represents the upper bound for elements of input vectors.
 
 However, configuration parameters for different FE schemes vary quite a bit.
-Please refer to [library documentation](https://fentec-project.github.io/CiFEr) 
-regarding the meaning of parameters for specific schemes. For now, examples and 
-reasonable defaults can be found in the test code. 
- 
-After you successfully created a FE scheme instance, you can call the relevant 
+Please refer to [library documentation](https://fentec-project.github.io/CiFEr)
+regarding the meaning of parameters for specific schemes. For now, examples and
+reasonable defaults can be found in the test code.
+
+After you successfully created a FE scheme instance, you can call the relevant
  functions for:
 * generation of (secret and public) master keys,
 * derivation of functional encryption key,
 * encryption, and
-* decryption. 
+* decryption.
 
 ### Prepare input data
 #### Vectors and matrices
-All CiFEr chemes rely on vectors (or matrices) of big integer (`mpz_t`) 
-components. 
+All CiFEr chemes rely on vectors (or matrices) of big integer (`mpz_t`)
+components.
 
-CiFEr schemes use the library's own vector (`cfe_vec`) and matrix (`cfe_mat`) 
-types. They are available in the `data` directory. A `cfe_vec` is basically a 
-wrapper around an array of `mpz_t` integers, while a `cfe_mat` is a wrapper 
+CiFEr schemes use the library's own vector (`cfe_vec`) and matrix (`cfe_mat`)
+types. They are available in the `data` directory. A `cfe_vec` is basically a
+wrapper around an array of `mpz_t` integers, while a `cfe_mat` is a wrapper
 around an array of `cfe_vec` vectors.
 
 In general, you only have to worry about providing input data (usually
-vectors **x** and **y**). Each element in a vector or matrix can be set by 
+vectors **x** and **y**). Each element in a vector or matrix can be set by
 calling their respective `_set` function, for example:
 ```c
 cfe_vec x, y;
@@ -283,11 +381,11 @@ cfe_mat_set_vec(&A, &y, 1);
 #### Random data
 To generate random `mpz_t` values from different probability distributions,
 you can use one of our several implementations of random samplers. The samplers
-are provided in the `sample` directory. Note that the uniform sampler does not 
+are provided in the `sample` directory. Note that the uniform sampler does not
 require special initialization while other samplers do. Before performing any
 random sampling, the function `cfe_init` needs to be called to ensure that the
 system's random number generator has been properly seeded.
- 
+
 You can quickly construct random vectors and matrices by:
 1. Configuring the sampler of your choice, for example:
     ```c
@@ -297,8 +395,8 @@ You can quickly construct random vectors and matrices by:
     cfe_normal_cumulative s;    // samples the cumulative normal (Gaussian) probability distribution, centered on 0
     cfe_normal_cumulative_init(&s, sigma, 256, true);
     ```
-2. Providing the data structure and sampler as an argument to the relevant 
-`_sample_vec` or `_sample_mat` functions. 
+2. Providing the data structure and sampler as an argument to the relevant
+`_sample_vec` or `_sample_mat` functions.
     ```c
     cfe_vec v;
     cfe_mat m;
@@ -306,21 +404,21 @@ You can quickly construct random vectors and matrices by:
     cfe_mat_init(&m, 2, 3);
     cfe_normal_cumulative_sample_vec(&v, &s); // sets all elements of the vector to random elements
     cfe_normal_cumulative_sample_mat(&m, &s); // sets all elements of the matrix to random elements
-    
+
     // Uniform sampler (does not need to be initialized)
     mpz_t max;
     mpz_init_set_ui(max, 10);
     cfe_uniform_sample_vec(&v, max);
     ```
-    
+
 ## Use the scheme (examples)
 In the following we give some examples how to use the schemes. Note that every
 scheme has an implemented test in the folder `test`, in which you can see how
 to use the scheme and modify it to your needs.
 
 Please remember that all the examples below omit error handling. All functions
-which can fail return a `cfe_error` (its definition is in `errors.h` header, 
-located in the `internal` directory) which is non-zero if the function 
+which can fail return a `cfe_error` (its definition is in `errors.h` header,
+located in the `internal` directory) which is non-zero if the function
 encountered an error.
 
 Additionally, all examples also omit memory freeing. In CiFEr, all functions
@@ -331,15 +429,15 @@ allocate any memory the user would need to free manually.
 
 ##### Using a single input scheme
 The example below demonstrates how to use single input scheme instances.
-Although the example shows how to use the `cfe_ddh` scheme from directory 
+Although the example shows how to use the `cfe_ddh` scheme from directory
 `simple`, the usage is similar for all single input schemes, regardless
 of their security properties (s-IND-CPA or IND-CPA) and instantiation
  (DDH or LWE).
- 
+
 You will see that three `cfe_ddh` structs are instantiated to simulate the
  real-world scenarios where each of the three entities involved in FE
  are on separate machines.
- 
+
 ```c
 // Instantiation of a trusted entity that
 // will generate master keys and FE key
@@ -363,7 +461,7 @@ cfe_vec_set(&y, el, 1); // y is [1, 2]
 
 cfe_ddh_derive_fe_key(fe_key, &s, &msk, &y);
 
-// Simulate instantiation of encryptor 
+// Simulate instantiation of encryptor
 // Encryptor wants to hide x and should be given
 // master public key by the trusted entity
 cfe_vec_init(&x, 2);
@@ -376,7 +474,7 @@ cfe_ddh_copy(&encryptor, &s);
 cfe_ddh_ciphertext_init(&ciphertext, &encryptor);
 cfe_ddh_encrypt(&ciphertext, &encryptor, &x, &mpk);
 
-// Simulate instantiation of decryptor that decrypts the cipher 
+// Simulate instantiation of decryptor that decrypts the cipher
 // generated by encryptor.
 cfe_ddh_copy(&decryptor, &s);
 // decrypt to obtain the result: inner prod of x and y
@@ -386,15 +484,15 @@ cfe_ddh_decrypt(xy, &decryptor, &ciphertext, fe_key, &y);
 
 ##### Using a multi input scheme
 This example demonstrates how multi input FE schemes can be used.
- 
-Here we assume that there are `numClients` encryptors (e<sub>i</sub>), each with 
-their corresponding input vector x<sub>i</sub>. A trusted entity generates all 
-the master keys needed for encryption and distributes appropriate keys to 
-appropriate encryptor. Then, encryptor e<sub>i</sub> uses their keys to encrypt 
-their data x<sub>i</sub>. The decryptor collects ciphers from all the 
-encryptors. It then relies on the trusted entity to derive a decryption key 
-based on its own set of vectors y<sub>i</sub>. With the derived key, the 
-decryptor is able to compute the result - inner product over all vectors, as 
+
+Here we assume that there are `numClients` encryptors (e<sub>i</sub>), each with
+their corresponding input vector x<sub>i</sub>. A trusted entity generates all
+the master keys needed for encryption and distributes appropriate keys to
+appropriate encryptor. Then, encryptor e<sub>i</sub> uses their keys to encrypt
+their data x<sub>i</sub>. The decryptor collects ciphers from all the
+encryptors. It then relies on the trusted entity to derive a decryption key
+based on its own set of vectors y<sub>i</sub>. With the derived key, the
+decryptor is able to compute the result - inner product over all vectors, as
 _Σ <x<sub>i</sub>,y<sub>i</sub>>._
 
 ```c
@@ -456,7 +554,7 @@ for (size_t i = 0; i < numClients; i++) {
 cfe_ddh_multi_copy(&decryptor, &m);
 cfe_ddh_multi_decrypt(prod, &decryptor, &ciphertext, &fe_key, &Y);
 ```
-Note that above we instantiate multiple encryptors - in reality, 
+Note that above we instantiate multiple encryptors - in reality,
 different encryptors will be instantiated on different machines.
 
 ##### Using a quadratic scheme

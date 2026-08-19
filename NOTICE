@@ -1,0 +1,18 @@
+CiFEr-GPU
+Copyright 2026 Yi-Chuan Liang
+
+GPU extensions developed by:
+Yi-Chuan Liang (梁益銓)
+https://github.com/Artemisl
+
+This software is derived from the CiFEr functional-encryption library
+developed by the original CiFEr authors and maintained by XLAB d.o.o.
+
+Upstream project:
+https://github.com/fentec-project/CiFEr
+
+CiFEr-GPU adds CUDA batch discrete-logarithm support, OpenMP encryption,
+GPU and MNIST benchmarks, visualization, privacy metrics, and training tools.
+
+The software is distributed under the Apache License, Version 2.0.
+Third-party components remain subject to their respective licenses.

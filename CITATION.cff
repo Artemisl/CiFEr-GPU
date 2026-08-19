@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+title: "CiFEr-GPU"
+type: software
+authors:
+  - family-names: "Liang"
+    given-names: "Yi-Chuan"
+    alias: "Artemisl"
+repository-code: "https://github.com/Artemisl/CiFEr-GPU"
+url: "https://github.com/Artemisl/CiFEr-GPU"
+license: "Apache-2.0"
+date-released: "2026-08-19"
+keywords:
+  - functional encryption
+  - inner-product functional encryption
+  - CUDA
+  - GPU acceleration
+  - baby-step giant-step
+  - privacy-preserving machine learning
