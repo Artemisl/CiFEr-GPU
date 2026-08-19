@@ -36,7 +36,7 @@ static const size_t modulus_bits[NUM_MODULUS_CONFIGS] = {
  */
 static void extract_patch_to_vec(
     cfe_vec *x,
-    const uint8_t img[IMG_ROWS][IMG_COLS],
+    uint8_t img[IMG_ROWS][IMG_COLS],
     size_t row,
     size_t col,
     size_t filter_size
@@ -107,7 +107,7 @@ static int load_mnist_images(
  *   失敗：UINT64_MAX
  */
 static uint64_t run_encryption_experiment(
-    const uint8_t images[NUM_IMAGES][IMG_ROWS][IMG_COLS],
+    uint8_t images[NUM_IMAGES][IMG_ROWS][IMG_COLS],
     size_t filter_size,
     size_t modulus_len,
     const char *output_filename
@@ -295,7 +295,7 @@ static uint64_t run_encryption_experiment(
 }
 
 static void print_markdown_table(
-    const uint64_t file_sizes[NUM_FILTER_CONFIGS][NUM_MODULUS_CONFIGS]
+    uint64_t file_sizes[NUM_FILTER_CONFIGS][NUM_MODULUS_CONFIGS]
 ) {
     printf("\n\n");
     printf("Encrypted MNIST File Size Table\n");
@@ -353,7 +353,7 @@ static void print_markdown_table(
  */
 static int write_csv_table(
     const char *filename,
-    const uint64_t file_sizes[NUM_FILTER_CONFIGS][NUM_MODULUS_CONFIGS]
+    uint64_t file_sizes[NUM_FILTER_CONFIGS][NUM_MODULUS_CONFIGS]
 ) {
     FILE *csv = fopen(filename, "w");
 

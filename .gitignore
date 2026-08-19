@@ -32,3 +32,10 @@ benchmark_timing*.csv
 # Ciphertext-size benchmark outputs
 encrypted_mnist_*.bin
 ciphertext_size_*.csv
+
+# MNIST visualization outputs
+plain_digit_*.pgm
+cipher_digit_*_filter_*.pgm
+plaintext_digit_*.pgm
+ciphertext_digit_*.pgm
+mnist_comparison_*.png

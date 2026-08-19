@@ -388,7 +388,7 @@ static int run_size_experiment(
  * 1 KB = 1000 bytes
  */
 static void print_average_size_table(
-    const ciphertext_size_result
+    ciphertext_size_result
         results[NUM_VECTOR_CONFIGS][NUM_MODULUS_CONFIGS]
 ) {
     printf("\n");
@@ -438,7 +438,7 @@ static void print_average_size_table(
  */
 static int write_detailed_csv(
     const char *filename,
-    const ciphertext_size_result
+    ciphertext_size_result
         results[NUM_VECTOR_CONFIGS][NUM_MODULUS_CONFIGS]
 ) {
     FILE *csv = fopen(filename, "w");
@@ -536,7 +536,7 @@ static int write_detailed_csv(
  */
 static int write_matrix_csv(
     const char *filename,
-    const ciphertext_size_result
+    ciphertext_size_result
         results[NUM_VECTOR_CONFIGS][NUM_MODULUS_CONFIGS]
 ) {
     FILE *csv = fopen(filename, "w");

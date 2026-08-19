@@ -203,6 +203,16 @@ if(CIFER_BUILD_MNIST_BENCHMARKS)
         benchmarks/mnist/encryption/ciphertext_size_synthetic.c)
     target_link_libraries(mnist_ciphertext_size_synthetic
         PRIVATE cifer)
+    add_executable(mnist_real_patch_visualization
+        benchmarks/mnist/visualization/real_mnist_patch_visualization.c)
+    target_link_libraries(mnist_real_patch_visualization
+        PRIVATE cifer)
+
+    add_executable(mnist_synthetic_ciphertext_visualization
+        benchmarks/mnist/visualization/synthetic_ciphertext_visualization.c)
+    target_link_libraries(mnist_synthetic_ciphertext_visualization
+        PRIVATE cifer)
+
 endif()
 
 add_custom_target(run_tests COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure DEPENDS cifer_test cifer_gpu_test VERBATIM)
