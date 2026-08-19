@@ -1,0 +1,3 @@
+# Install a platform-appropriate PyTorch build separately.
+# NumPy 1.x is required for compatibility with the tested PyTorch 2.0.1 build.
+numpy>=1.24,<2

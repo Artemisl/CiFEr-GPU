@@ -39,3 +39,10 @@ cipher_digit_*_filter_*.pgm
 plaintext_digit_*.pgm
 ciphertext_digit_*.pgm
 mnist_comparison_*.png
+
+# MNIST training outputs
+lenet_input_conv_output.pt
+labels.pt
+lenet_model_from_conv.pt
+lenet_baseline_model.pt
+lenet_normalized_model.pt
